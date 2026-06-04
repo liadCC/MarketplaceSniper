@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
@@ -180,8 +181,11 @@ async def process(db: AsyncSession, raw: RawListing) -> IngestResult:
     intel = await _write_intelligence(db, listing, price_analysis, scam_analysis)
 
     # Append this observation to the price history (an "ask", not a confirmed sale).
-    db.add(
-        PriceHistory(
+    # Idempotent: one observation per (recorded_at, product, marketplace, condition) is
+    # sufficient for valuation, and DO NOTHING makes re-scraping the same listing safe.
+    await db.execute(
+        pg_insert(PriceHistory)
+        .values(
             recorded_at=listing.scraped_at,
             product_id=product.id,
             marketplace=raw.marketplace.value,
@@ -190,8 +194,8 @@ async def process(db: AsyncSession, raw: RawListing) -> IngestResult:
             currency=raw.currency,
             sold=False,
         )
+        .on_conflict_do_nothing()
     )
-    await db.flush()
     logger.info(
         "listing_ingested",
         listing_id=listing.id,
