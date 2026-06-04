@@ -6,7 +6,7 @@ alembic==1.13.1
 pydantic==2.7.1
 pydantic-settings==2.2.1
 redis[hiredis]==5.0.4
-arq==0.26.0
+arq==0.28.0
 httpx==0.27.0
 playwright==1.43.0
 beautifulsoup4==4.12.3
